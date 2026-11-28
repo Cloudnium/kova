@@ -12,7 +12,7 @@ export default function POS() {
   const { branchId, branch, box, askBox, settings, reloadBox } = useApp(), all = branchId === 'all'
   const [prods, setProds] = useState([]), [promos, setPromos] = useState([]), [stock, loadStock, e0] = useStockMap(), [q, setQ] = useState(''), [cat, setCat] = useState('Todas'), [cart, setCart] = useState([])
   const [custs, setCusts] = useState([]), [cust, setCust] = useState(''), [nc, setNc] = useState(null), [doc, setDoc] = useState('')
-  const [voucher, setVoucher] = useState('Nota de Venta'), [pay, setPay] = useState('Efectivo'), [disc, setDisc] = useState(0), [recv, setRecv] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState(null)
+  const [voucher, setVoucher] = useState('Nota de Venta'), [pay, setPay] = useState('Efectivo'), [disc, setDisc] = useState(0), [dlv, setDlv] = useState(''), [recv, setRecv] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState(null)
   const sq = useRef(null)
   useEffect(() => { supabase.from('products').select('*').eq('active', true).order('name').then(r => setProds(r.data || [])); supabase.from('customers').select('*').order('name').then(r => setCusts(r.data || [])); supabase.from('promotions').select('*').eq('active', true).then(r => setPromos(r.data || [])) }, [])
   useEffect(() => { setCart([]) }, [branchId])
@@ -21,7 +21,7 @@ export default function POS() {
   const list = useMemo(() => pp.filter(p => (cat === 'Todas' || (cat === 'Combos' ? p.kind === 'combo' : cat === 'Promos' ? !!p.promo : p.category === cat)) && (p.name + (p.sku || '')).toLowerCase().includes(q.toLowerCase())), [pp, cat, q])
   const add = p => { if (have(p.id) < 1) return; setCart(c => c.find(i => i.id === p.id) ? c.map(i => i.id === p.id ? { ...i, qty: Math.min(i.qty + 1, have(p.id)) } : i) : [...c, { id: p.id, name: p.name, price: p.eff, qty: 1 }]) }
   const setQty = (id, n) => setCart(c => c.map(i => i.id === id ? { ...i, qty: Math.max(1, Math.min(n || 1, have(id))) } : i))
-  const sub = cart.reduce((s, i) => s + (byId[i.id]?.eff ?? i.price) * i.qty, 0), total = Math.round(sub * (1 - Math.min(Math.max(disc, 0), 100) / 100) * 100) / 100
+  const sub = cart.reduce((s, i) => s + (byId[i.id]?.eff ?? i.price) * i.qty, 0), fee = Math.max(0, Math.round((+dlv || 0) * 100) / 100), total = Math.round((Math.round(sub * (1 - Math.min(Math.max(disc, 0), 100) / 100) * 100) / 100 + fee) * 100) / 100
   // Lector de código de barras: escribe muy rápido y termina con Enter. Funciona sin enfocar nada (el código del producto = SKU)
   const [scan, setScan] = useState(null), live = useRef({}); live.current = { add, prods, pp }
   useEffect(() => {
@@ -59,9 +59,9 @@ export default function POS() {
   const needDoc = voucher === 'Factura' && !/^\d{11}$/.test(doc.trim()), change = pay === 'Efectivo' && +recv > total ? +recv - total : 0
   const save = async () => {
     setErr(''); setBusy(true); const c = custs.find(x => x.id === cust)
-    const x = await rpc('create_pos_sale', { p_branch: branchId, p_cash: box.id, p_items: cart.map(i => ({ id: i.id, qty: i.qty })), p_voucher: voucher, p_payment: pay, p_customer_id: c?.id || null, p_customer_name: c?.name || null, p_phone: c?.phone || null, p_doc: doc.trim() || null, p_discount: disc })
+    const x = await rpc('create_pos_sale', { p_branch: branchId, p_cash: box.id, p_items: cart.map(i => ({ id: i.id, qty: i.qty })), p_voucher: voucher, p_payment: pay, p_customer_id: c?.id || null, p_customer_name: c?.name || null, p_phone: c?.phone || null, p_doc: doc.trim() || null, p_discount: disc, p_delivery: fee })
     setBusy(false); if (x.error) { loadStock(); return setErr(x.error) }
-    setDone(x.data); setCart([]); setDisc(0); setRecv(''); setCust(''); setDoc(''); loadStock()
+    setDone(x.data); setCart([]); setDisc(0); setDlv(''); setRecv(''); setCust(''); setDoc(''); loadStock()
     if (getPrintCfg().auto) setTimeout(() => printTicket(x.data, { settings, branch }), 300)
   }
   const ctx = { settings, branch }
@@ -86,6 +86,8 @@ export default function POS() {
           <input type="number" min="1" style={{ width: 58 }} value={i.qty} onChange={e => setQty(i.id, +e.target.value)} /><span style={{ width: 74, textAlign: 'right' }}>{money(i.qty * (byId[i.id]?.eff ?? i.price))}</span><button className="chip" onClick={() => setCart(cart.filter(x => x.id !== i.id))}>✕</button></div>)}
           {!cart.length && <p style={{ textAlign: 'center', color: 'var(--mut)', paddingTop: 24 }}>El carrito está vacío</p>}</div>
         <div className="row"><span>Descuento %</span><input type="number" min="0" max="100" style={{ width: 80 }} value={disc} onChange={e => setDisc(+e.target.value)} /></div>
+        <div className="row"><span>🛵 Delivery S/ <small style={{ color: 'var(--mut)' }}>(manual · vacío = sin delivery)</small></span><input type="number" min="0" max="999.99" step="0.50" style={{ width: 90 }} placeholder="0.00" value={dlv} onChange={e => setDlv(e.target.value)} /></div>
+        {fee > 0 && <div className="row" style={{ color: 'var(--mut)', fontSize: 13 }}><span>Productos {money(total - fee)} + delivery {money(fee)}</span></div>}
         <div className="row"><b>TOTAL</b><span className="price" style={{ color: 'var(--ok)' }}>{money(total)}</span></div>
         {pay === 'Efectivo' && cart.length > 0 && <div className="row"><span>Paga con</span><input type="number" min="0" style={{ width: 110 }} value={recv} onChange={e => setRecv(e.target.value)} /><b>Vuelto {money(change)}</b></div>}
         <Err e={err} /><button className="btn" disabled={!cart.length || !box || all || busy || needDoc} onClick={save}>{busy ? 'Registrando...' : 'Registrar Venta'}</button>

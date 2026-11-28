@@ -1,12 +1,13 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { supabase, audit } from '../../../lib/supabase'
+import { supabase, audit, money } from '../../../lib/supabase'
 import { useApp } from '../../../lib/branch'
 import { Head, Err } from '../../../lib/ui'
 import { compressImage, upload, publicUrl, rnd } from '../../../lib/images'
 import { playNotify } from '../../../lib/sound'
+import { rates } from '../../../lib/delivery'
 import { applyBrand } from '../../../lib/brand'
-const KEYS = ['business_name', 'business_ruc', 'ticket_footer', 'logo_url', 'ticket_logo_url', 'brand_color', 'yape_number', 'yape_name', 'yape_qr_url', 'notify_enabled', 'notify_sound_url', 'notify_volume', 'whatsapp']
+const KEYS = ['business_name', 'business_ruc', 'ticket_footer', 'logo_url', 'ticket_logo_url', 'brand_color', 'yape_number', 'yape_name', 'yape_qr_url', 'notify_enabled', 'notify_sound_url', 'notify_volume', 'whatsapp', 'delivery_base', 'delivery_base_km', 'delivery_extra_per_km']
 export default function Config() {
   const { settings, reloadSettings } = useApp(), [f, setF] = useState(null), [msg, setMsg] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState('')
   useEffect(() => { if (!f) setF({ brand_color: '#d7202b', notify_enabled: true, notify_volume: 0.8, ...settings }) }, [settings])
@@ -23,7 +24,10 @@ export default function Config() {
     setBusy('')
   }
   const save = async () => {
-    setErr(''); setMsg(''); const rows = KEYS.filter(k => f[k] !== undefined).map(k => ({ key: k, value: f[k] ?? null, updated_at: new Date().toISOString() }))
+    setErr(''); setMsg('')
+    const dv = ['delivery_base', 'delivery_base_km', 'delivery_extra_per_km'].filter(k => f[k] !== undefined && f[k] !== null && f[k] !== '')
+    if (dv.some(k => isNaN(+f[k]) || +f[k] < 0)) return setErr('Delivery: usa solo números mayores o iguales a 0.')
+    const rows = KEYS.filter(k => f[k] !== undefined).map(k => k.startsWith('delivery_') ? [k, f[k] === '' || f[k] === null ? null : +f[k]] : [k, f[k]]).map(([k, v]) => ({ key: k, value: v ?? null, updated_at: new Date().toISOString() }))
     const { error } = await supabase.from('settings').upsert(rows); if (error) return setErr(error.message)
     await reloadSettings(); audit('Configuración guardada', ''); setMsg('Cambios guardados.')
   }
@@ -44,6 +48,15 @@ export default function Config() {
       <div className="panel" style={{ display: 'grid', gap: 10 }}><b>Pagos de la tienda web (Yape)</b>
         <label>Número de Yape</label><input value={f.yape_number || ''} onChange={e => set('yape_number', e.target.value)} /><label>Titular</label><input value={f.yape_name || ''} onChange={e => set('yape_name', e.target.value)} />
         <Up k="yape_qr_url" label="QR de Yape" kind="img" accept="image/*" hint="Se muestra al cliente cuando elige «Pagar ahora».">{f.yape_qr_url && <img src={f.yape_qr_url} alt="QR Yape" style={{ maxWidth: 190, borderRadius: 10, alignSelf: 'start' }} />}</Up></div>
+      <div className="panel" style={{ display: 'grid', gap: 10 }}><b>Tarifa de delivery (pedidos web)</b>
+        <small style={{ color: 'var(--mut)' }}>Se cobra según la distancia desde la sede hasta la ubicación GPS del cliente (sin límite de kilómetros). Déjalo vacío para usar el valor de ejemplo.</small>
+        <div className="fgrid">
+          <div><label>Costo base (S/)</label><input type="number" min="0" step="0.10" value={f.delivery_base ?? ''} placeholder="3.00" onChange={e => set('delivery_base', e.target.value)} /></div>
+          <div><label>Km incluidos en el costo base</label><input type="number" min="0" step="0.5" value={f.delivery_base_km ?? ''} placeholder="2" onChange={e => set('delivery_base_km', e.target.value)} /></div>
+          <div><label>Cada km adicional (S/)</label><input type="number" min="0" step="0.10" value={f.delivery_extra_per_km ?? ''} placeholder="1.50" onChange={e => set('delivery_extra_per_km', e.target.value)} /></div></div>
+        {(() => { const r = rates(f), fee = km => r.base + (km > r.baseKm ? Math.ceil(+(km - r.baseKm).toFixed(2)) * r.perKm : 0); return <div style={{ background: '#faf6f5', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', fontSize: 14 }}>
+          <b>Vista previa:</b> {[1, 2, 3, 5, 8, 12].map(k => `${k} km → ${money(fee(k))}`).join(' · ')}</div> })()}
+        <small style={{ color: 'var(--mut)' }}>Pulsa «Guardar cambios». Se aplica al instante en la tienda y también a los pagos con Culqi (el servidor recalcula con estos mismos valores).</small></div>
       <div className="panel" style={{ display: 'grid', gap: 10 }}><b>Sonido de pedidos web</b>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={f.notify_enabled !== false} onChange={e => set('notify_enabled', e.target.checked)} /> Reproducir sonido al llegar un pedido</label>
         <Up k="notify_sound_url" label="Sonido personalizado (.mp3)" kind="audio" accept="audio/mpeg,audio/*,.mp3" hint={f.notify_sound_url ? 'Usando tu sonido personalizado.' : 'Ahora suena el timbre por defecto. Sube un .mp3 corto para cambiarlo.'}>{f.notify_sound_url && <audio controls src={f.notify_sound_url} style={{ width: '100%' }} />}</Up>
