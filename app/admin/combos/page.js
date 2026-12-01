@@ -30,7 +30,9 @@ export default function CombosPromos() {
     if (!c.name.trim()) return setErr('Escribe el nombre del combo'); if (!items.length) return setErr('Agrega al menos un producto al combo'); if (c.price === '' || +c.price < 0) return setErr('Escribe el precio del combo')
     setBusy(true)
     const body = { name: c.name.trim(), description: (c.description || '').trim() || null, price: +c.price, old_price: sumReg(items) > +c.price ? Math.round(sumReg(items) * 100) / 100 : null, image_url: c.image_url || null, active: c.active, kind: 'combo', is_pack: true, category: 'Combos', min_stock: 0, sku: c.sku || '' }
-    const r = c.id ? await supabase.from('products').update(body).eq('id', c.id).select().single() : await supabase.from('products').insert(body).select().single()
+    const save = b => c.id ? supabase.from('products').update(b).eq('id', c.id).select().single() : supabase.from('products').insert(b).select().single()
+    let r = await save({ ...body, category: 'COMBOS' })
+    if (r.error && /products_category_chk/.test(r.error.message)) r = await save({ ...body, category: 'OTROS' })      // base sin schema_v26: usa una categoría válida
     if (r.error) { setBusy(false); return setErr(r.error.message + (/kind|column/.test(r.error.message) ? ' · ¿Ejecutaste schema_v9.sql?' : '')) }
     const id = r.data.id, del = await supabase.from('combo_items').delete().eq('combo_id', id)
     if (del.error) { setBusy(false); return setErr(del.error.message) }

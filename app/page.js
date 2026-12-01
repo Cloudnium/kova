@@ -81,7 +81,7 @@ export default function Tienda() {
   // arma el mensaje con la lista del pedido y abre WhatsApp (no registra el pedido en el sistema)
   const waOrder = () => {
     const n = x => x.trim()
-    const msg = [WA_MSG, '', ...cart.map(i => `• ${i.qty} x ${i.name} — ${money(i.price * i.qty)}`), '', ...(dq ? [`Delivery (${dq.km.toFixed(1)} km): ${money(dq.fee)}`] : []), ...(disc > 0 ? [`Código ${codeApplied}: - ${money(disc)}`] : []), `Total: ${money(total)}`, '',
+    const msg = [WA_MSG, '', ...cart.map(i => `• ${i.qty} x ${i.name} — ${money(i.price * i.qty)}`), '', ...(dq ? [`Delivery (${dq.km.toFixed(1)} km): ${money(dq.fee)}`] : []), ...(disc > 0 ? [`Código ${codeApplied}: - ${money(disc)}`] : []), ...(cardFee > 0 ? [`Comisión pago en línea: ${money(cardFee)}`] : []), `Total: ${money(total)}`, '',
       n(f.name) ? `Nombre: ${n(f.name)}` : null, n(f.phone) ? `Celular: ${n(f.phone)}` : null, n(f.notes) ? `Referencia: ${n(f.notes)}` : null,
       gps ? `Ubicación: ${mapUrl(gps)}` : null, branch ? `Sede: ${branch.name}` : null, `Pago: ${f.mode === 'pagar_ahora' ? 'Yape' : f.mode === 'culqi' ? 'Pago en línea' : 'Contra entrega'}`].filter(l => l !== null).join('\n')
     window.open(`https://wa.me/${PHONE}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener')
@@ -118,7 +118,7 @@ export default function Tienda() {
   const chg = (id, d) => setCart(c => c.map(i => i.id === id ? { ...i, qty: Math.min(i.qty + d, st(id)) } : i).filter(i => i.qty > 0))
   const rm = id => setCart(c => c.filter(i => i.id !== id))
   const sub = cart.reduce((s, i) => s + i.price * i.qty, 0)
-  const dq = gps && branch ? deliveryQuote(branch, cfg, gps.lat, gps.lng) : null, dr = rates(cfg), fee = dq ? dq.fee : 0, disc = codeApplied && codeInfo?.ok ? Math.min(+codeInfo.discount || 0, sub + fee) : 0, total = Math.max(0, Math.round((sub + fee - disc) * 100) / 100)
+  const dq = gps && branch ? deliveryQuote(branch, cfg, gps.lat, gps.lng) : null, dr = rates(cfg), fee = dq ? dq.fee : 0, disc = codeApplied && codeInfo?.ok ? Math.min(+codeInfo.discount || 0, sub + fee) : 0, cfPct = Math.min(Math.max(+cfg?.card_fee_percent || 0, 0), 30), cfFix = Math.max(+cfg?.card_fee_fixed || 0, 0), cardFee = f.mode === 'culqi' && (cfPct > 0 || cfFix > 0) ? Math.round((Math.max(sub + fee - disc, 0) * cfPct / 100 + cfFix) * 100) / 100 : 0, total = Math.max(0, Math.round((sub + fee - disc + cardFee) * 100) / 100)
   const clearCode = (keepText) => { setCodeApplied(''); setCodeInfo(null); setCodeErr(''); if (!keepText) setCodeIn('') }
   const codeLabel = c => !c ? '' : c.applies_to === 'delivery' ? (c.disc_type === 'percent' ? (+c.value >= 100 ? 'Delivery gratis' : `${+c.value}% de descuento en el delivery`) : `${money(c.value)} de descuento en el delivery`) : (c.disc_type === 'percent' ? `${+c.value}% de descuento en tus productos` : `${money(c.value)} de descuento en tus productos`)
   const checkCode = code => rpc('validate_discount_code', { p_code: code, p_branch: bid, p_items: cart.map(i => ({ id: i.id, qty: i.qty })), p_phone: f.phone.replace(/\D/g, '').length >= 6 ? f.phone : null, p_lat: gps?.lat ?? null, p_lng: gps?.lng ?? null })
@@ -287,7 +287,7 @@ export default function Tienda() {
       <b style={{ fontSize: 14 }}>Forma de pago</b>
       <button type="button" style={chip(f.mode === 'contra_entrega')} onClick={() => setF({ ...f, mode: 'contra_entrega' })}><b>Pago contra entrega</b><br /><small>Pagas cuando recibes tu pedido</small></button>
       <button type="button" style={chip(f.mode === 'pagar_ahora')} onClick={() => setF({ ...f, mode: 'pagar_ahora' })}><b>Pagar ahora con Yape</b><br /><small>Escanea el QR y adjunta tu captura</small></button>
-      <button type="button" style={chip(f.mode === 'culqi')} onClick={() => setF({ ...f, mode: 'culqi' })}><b>Pagar en línea</b><br /><small>Tarjeta, Yape o PagoEfectivo · sin salir de la web</small></button>
+      <button type="button" style={chip(f.mode === 'culqi')} onClick={() => setF({ ...f, mode: 'culqi' })}><b>Pagar en línea</b><br /><small>Tarjeta, Yape o PagoEfectivo · sin salir de la web{cfPct > 0 || cfFix > 0 ? ` · comisión ${cfPct > 0 ? cfPct + '%' : ''}${cfPct > 0 && cfFix > 0 ? ' + ' : ''}${cfFix > 0 ? money(cfFix) : ''}` : ''}</small></button>
       {f.mode === 'culqi' && <><input type="email" inputMode="email" autoComplete="email" placeholder="Tu correo electrónico * (para tu pago)" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} />
         <small style={{ color: '#777', marginTop: -6 }}>{total > 0 && total < 3 ? '⚠ El pago en línea acepta compras desde S/ 3.00.' : 'Pagas aquí mismo de forma segura con Culqi. Si eliges PagoEfectivo, tu pedido queda pendiente hasta que pagues el código.'}</small></>}
       {f.mode === 'pagar_ahora' && <div style={{ background: '#faf6f5', borderRadius: 12, padding: 12, display: 'grid', gap: 8, justifyItems: 'center', textAlign: 'center' }}>
@@ -301,6 +301,7 @@ export default function Tienda() {
         <div className="row"><span>Subtotal</span><span>{money(sub)}</span></div>
         <div className="row"><span>🛵 Delivery{dq ? ` (${dq.km.toFixed(1)} km)` : ''}</span><span>{dq ? money(dq.fee) : 'Con tu ubicación'}</span></div>
         {disc > 0 && <div className="row" style={{ color: '#15803d' }}><span>🏷 Código {codeApplied}</span><b>- {money(disc)}</b></div>}
+        {cardFee > 0 && <div className="row"><span>💳 Comisión por pago en línea{cfPct > 0 ? ` (${cfPct}%${cfFix > 0 ? ' + ' + money(cfFix) : ''})` : ''}</span><b>{money(cardFee)}</b></div>}
         {dq && !dq.ok ? <small style={{ color: '#b91c1c' }}>⚠ Estás a {dq.km.toFixed(1)} km y el delivery llega hasta {dq.maxKm} km. Escríbenos por WhatsApp para coordinar tu pedido.</small>
           : <small style={{ color: '#777' }}>Delivery {money(dr.base)} hasta {dr.baseKm} km; luego + {money(dr.perKm)} por cada km adicional. Se calcula solo con tu ubicación.</small>}
       </div>}
