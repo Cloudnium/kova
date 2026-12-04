@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { supabase, money, SUPA_OK, getSede, setSede, initials, settingsMap, rpc } from '../../lib/supabase'
 import Assistant from '../../lib/assistant'
-import CloudniumNotices from '../../lib/cloudnium'
+import CloudniumAnuncios from '../../lib/cloudnium'
 import { Ico } from '../../lib/icons'
 import { AppCtx } from '../../lib/branch'
 import { applyBrand } from '../../lib/brand'
@@ -147,7 +147,7 @@ export default function AdminLayout({ children }) {
   const ctx = useMemo(() => ({ user, prof, isAdmin, branches, allBranches: all, branchId, branch, setBranch: pick, settings, reloadSettings: loadSettings, box, reloadBox, askBox: () => setBoxM(true), pending, refreshPending }),
     [user, prof, isAdmin, branches, all, branchId, branch, settings, box, pending, loadSettings, reloadBox, refreshPending])
 
-  if (isMkt && user) return <AppCtx.Provider value={ctx}><div style={{ minHeight: '100vh' }}><header className="mkt-top"><img src={settings.logo_url || '/logo.png'} alt="" /><b>Marketing</b>{MKT_OK.map(h => <Link key={h} href={h} className={'btn mini ' + (path === h ? '' : 'o')} style={{ width: 'auto' }}>{h === '/admin/fotos' ? 'Fotos' : 'Anuncios'}</Link>)}<span style={{ marginLeft: 'auto' }}>{prof.name || user.email}</span><button className="btn o mini" onClick={async () => { await supabase.auth.signOut(); r.push('/login') }}>Salir</button></header><main style={{ padding: 20, maxWidth: 1200, margin: '0 auto' }}>{MKT_OK.includes(path) ? children : null}</main></div></AppCtx.Provider>
+  if (isMkt && user) return <AppCtx.Provider value={ctx}><div style={{ minHeight: '100vh' }}><header className="mkt-top"><img src={settings.logo_url || '/logo.png'} alt="" /><b>Marketing</b>{MKT_OK.map(h => <Link key={h} href={h} className={'btn mini ' + (path === h ? '' : 'o')} style={{ width: 'auto' }}>{h === '/admin/fotos' ? 'Fotos' : 'Anuncios'}</Link>)}<span style={{ marginLeft: 'auto' }}>{prof.name || user.email}</span><button className="btn o mini" onClick={async () => { await supabase.auth.signOut(); r.push('/login') }}>Salir</button></header><main style={{ padding: 20, maxWidth: 1200, margin: '0 auto' }}><CloudniumAnuncios />{MKT_OK.includes(path) ? children : null}</main></div></AppCtx.Provider>
   if (!user || !branchId) return <div style={{ padding: 40 }}>{bad || 'Cargando...'} {bad && <Link href="/login" style={{ color: 'var(--red)' }}>Volver al login</Link>}</div>
   const href = s => '/admin' + (s ? '/' + s : '')
   const title = MENU.flatMap(m => m[1]).find(x => href(x[0]) === path)?.[1] || 'Sistema'
@@ -162,6 +162,7 @@ export default function AdminLayout({ children }) {
       <div className="user"><div className="av">{name[0].toUpperCase()}</div><div className="uinfo"><b>{name}</b><br /><small>{isAdmin ? 'Administrador' : 'Trabajador'}</small></div></div>
     </aside>
     <div className="main">
+      <CloudniumAnuncios />
       <div className="bar">
         <div className="barL"><button className={'tgl' + (col && !narrow ? ' r' : '') + (narrow ? ' burg' : '')} onClick={() => narrow ? setMob(o => !o) : toggle()} aria-label={narrow ? 'Abrir menú' : 'Contraer menú'} aria-expanded={narrow ? mob : undefined}><Ico n={narrow ? 'menu' : 'chev'} /></button><span className="ttl">{title}</span></div>
         <div className="barR">
@@ -181,7 +182,6 @@ export default function AdminLayout({ children }) {
       </div>
       {lowErr && <p style={{ margin: '0 24px', background: '#fef3c7', padding: 12, borderRadius: 8 }}>⚠ No se pudo cargar la alerta de stock: <b>{lowErr}</b>. Ejecuta <code>supabase/schema_v7.sql</code> en Supabase (SQL Editor) y recarga la página.</p>}
       {toast && <div className="toast" style={{ cursor: 'pointer' }} onClick={() => { setToast(null); r.push(toast.to || '/admin/pedidos') }}>🔔 {toast.t}</div>}
-      {isAdmin && <CloudniumNotices />}
       <div className="page">{children}</div>
     </div>
     {boxM && branchId !== 'all' && <Modal title={`Abrir caja · ${branch?.name || ''}`} onClose={() => setBoxM(false)}>

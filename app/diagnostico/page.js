@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 // Abre /diagnostico para saber por qué no conecta con Supabase después de desplegar
 const CLIENT = { NEXT_PUBLIC_SUPABASE_URL: !!process.env.NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, NEXT_PUBLIC_VAPID_PUBLIC_KEY: !!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY }
-const NOTE = { SUPABASE_SERVICE_ROLE_KEY: 'Necesaria para crear usuarios', VAPID_PRIVATE_KEY: 'Necesaria para enviar anuncios', VAPID_SUBJECT: 'Necesaria para enviar anuncios', NEXT_PUBLIC_VAPID_PUBLIC_KEY: 'Necesaria para notificaciones', NEXT_PUBLIC_SUPABASE_URL: 'Obligatoria', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'Obligatoria', CLOUDNIUM_URL: 'Opcional: para recibir los anuncios de Cloudnium', CLOUDNIUM_KEY: 'Opcional: para recibir los anuncios de Cloudnium' }
+const NOTE = { SUPABASE_SERVICE_ROLE_KEY: 'Necesaria para crear usuarios', VAPID_PRIVATE_KEY: 'Necesaria para enviar anuncios', VAPID_SUBJECT: 'Necesaria para enviar anuncios', NEXT_PUBLIC_VAPID_PUBLIC_KEY: 'Necesaria para notificaciones', NEXT_PUBLIC_SUPABASE_URL: 'Obligatoria', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'Obligatoria' }
 export default function Diagnostico() {
   const [h, setH] = useState(null), [conn, setConn] = useState('...')
   useEffect(() => {

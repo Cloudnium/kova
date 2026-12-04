@@ -172,19 +172,9 @@ Ejecuta `supabase/schema_v22_codigos_descuento.sql` (después de v21) y vuelve a
 - En el carrito de la tienda hay una sección «Código de descuento». El servidor valida y calcula el descuento; el pedido guarda `discount_code` y `code_discount`, y el ticket y Pedidos web lo muestran.
 - Si el pedido se rechaza, se anula o el pago en línea no se completa, el uso se libera automáticamente.
 
-## Anuncios y recibos de Cloudnium
-Tu proveedor (Cloudnium) puede enviar a este sistema **avisos de pago, anuncios de actualización, publicidad** y **recibos mensuales en PDF**. Se muestran **solo a administradores**, dentro de `/admin`, justo debajo de la barra superior (no aparecen en la tienda ni para trabajadores).
-
-Para activarlo:
-1. En el panel de Cloudnium → **Anuncios → Conectar un sistema**, copia la clave (64 caracteres) de este sistema.
-2. En Vercel → Settings → Environment Variables agrega (solo servidor, sin `NEXT_PUBLIC`):
-   - `CLOUDNIUM_URL` = la dirección de tu panel Cloudnium, sin barra final (ej: `https://cloudnium.com`)
-   - `CLOUDNIUM_KEY` = la clave del paso 1
-3. Redeploy. En `/diagnostico` verás si ambas variables existen.
-
-Cómo funciona:
-- La clave no queda en el código público: `/api/cloudnium` solo la entrega a un administrador con sesión iniciada.
-- Si las variables no existen, o Cloudnium no responde, el sistema funciona exactamente igual, sin anuncios.
-- Cada anuncio puede cerrarse con ✕ / "Entendido" (si Cloudnium lo permite). Si Cloudnium lo pausa o elimina, **desaparece solo en unos segundos** (se revisa cada ~20 s, y al volver a la pestaña), sin recargar.
-- Si hay recibos enviados a este sistema, aparece un botón **Mis recibos** para descargarlos en PDF.
-- Archivos: `app/api/cloudnium/route.js`, `lib/cloudnium.js` y una línea en `app/admin/layout.js`.
+## Anuncios del proveedor (Cloudnium) y usuarios en línea
+El sistema interno (`/admin`) incluye por defecto `lib/cloudnium.js` (montado en `app/admin/layout.js`):
+- Muestra los avisos, cobros y mantenimiento enviados desde el panel de control (barra o ventana) y los recibos publicados ("Mis recibos").
+- Avisa al panel cada 30 s que el usuario está conectado, para ver cuántas personas usan el sistema en vivo.
+Ya trae el panel y la clave de este sistema; opcionalmente se cambian con `NEXT_PUBLIC_CLOUDNIUM_URL` / `NEXT_PUBLIC_CLOUDNIUM_KEY`, y se apaga con `NEXT_PUBLIC_CLOUDNIUM_OFF=1`.
+Si no aparece algo, abre la consola del navegador en `/admin` y escribe `window.__cloudnium`. Es independiente de la sección "Anuncios" de la tienda.
