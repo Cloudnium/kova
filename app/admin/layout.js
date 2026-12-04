@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { supabase, money, SUPA_OK, getSede, setSede, initials, settingsMap, rpc } from '../../lib/supabase'
 import Assistant from '../../lib/assistant'
+import CloudniumNotices from '../../lib/cloudnium'
 import { Ico } from '../../lib/icons'
 import { AppCtx } from '../../lib/branch'
 import { applyBrand } from '../../lib/brand'
@@ -180,6 +181,7 @@ export default function AdminLayout({ children }) {
       </div>
       {lowErr && <p style={{ margin: '0 24px', background: '#fef3c7', padding: 12, borderRadius: 8 }}>⚠ No se pudo cargar la alerta de stock: <b>{lowErr}</b>. Ejecuta <code>supabase/schema_v7.sql</code> en Supabase (SQL Editor) y recarga la página.</p>}
       {toast && <div className="toast" style={{ cursor: 'pointer' }} onClick={() => { setToast(null); r.push(toast.to || '/admin/pedidos') }}>🔔 {toast.t}</div>}
+      {isAdmin && <CloudniumNotices />}
       <div className="page">{children}</div>
     </div>
     {boxM && branchId !== 'all' && <Modal title={`Abrir caja · ${branch?.name || ''}`} onClose={() => setBoxM(false)}>

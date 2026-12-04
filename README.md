@@ -171,3 +171,20 @@ Ejecuta `supabase/schema_v22_codigos_descuento.sql` (después de v21) y vuelve a
 - Ves quién creó cada código y cuándo, si ya se usó, cuántas veces y el **historial de usos** (fecha, cliente, celular, pedido, sede y monto).
 - En el carrito de la tienda hay una sección «Código de descuento». El servidor valida y calcula el descuento; el pedido guarda `discount_code` y `code_discount`, y el ticket y Pedidos web lo muestran.
 - Si el pedido se rechaza, se anula o el pago en línea no se completa, el uso se libera automáticamente.
+
+## Anuncios y recibos de Cloudnium
+Tu proveedor (Cloudnium) puede enviar a este sistema **avisos de pago, anuncios de actualización, publicidad** y **recibos mensuales en PDF**. Se muestran **solo a administradores**, dentro de `/admin`, justo debajo de la barra superior (no aparecen en la tienda ni para trabajadores).
+
+Para activarlo:
+1. En el panel de Cloudnium → **Anuncios → Conectar un sistema**, copia la clave (64 caracteres) de este sistema.
+2. En Vercel → Settings → Environment Variables agrega (solo servidor, sin `NEXT_PUBLIC`):
+   - `CLOUDNIUM_URL` = la dirección de tu panel Cloudnium, sin barra final (ej: `https://cloudnium.com`)
+   - `CLOUDNIUM_KEY` = la clave del paso 1
+3. Redeploy. En `/diagnostico` verás si ambas variables existen.
+
+Cómo funciona:
+- La clave no queda en el código público: `/api/cloudnium` solo la entrega a un administrador con sesión iniciada.
+- Si las variables no existen, o Cloudnium no responde, el sistema funciona exactamente igual, sin anuncios.
+- Cada anuncio puede cerrarse con ✕ / "Entendido" (si Cloudnium lo permite). Si Cloudnium lo pausa o elimina, **desaparece solo en unos segundos** (se revisa cada ~20 s, y al volver a la pestaña), sin recargar.
+- Si hay recibos enviados a este sistema, aparece un botón **Mis recibos** para descargarlos en PDF.
+- Archivos: `app/api/cloudnium/route.js`, `lib/cloudnium.js` y una línea en `app/admin/layout.js`.
